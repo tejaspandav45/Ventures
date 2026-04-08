@@ -1,0 +1,243 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+    <title>Founder Dashboard | Vaitej Ventures</title>
+    <link rel="stylesheet" href="{{ url_for('static', filename='css/main.css') }}">
+    <script src="https://unpkg.com/lucide@latest"></script>
+    <style>
+        .dashboard-grid {
+            display: grid;
+            grid-template-columns: 2fr 1fr;
+            gap: 1.5rem;
+            margin-top: 2rem;
+        }
+        .stat-card {
+            background: rgba(255, 255, 255, 0.05);
+            border: 1px solid rgba(255, 255, 255, 0.1);
+            padding: 1.5rem;
+            border-radius: 12px;
+            display: flex;
+            flex-direction: column;
+            gap: 0.5rem;
+        }
+        .stat-value { font-size: 2rem; font-weight: 700; color: white; }
+        .stat-label { color: #aaa; font-size: 0.9rem; }
+        
+        .request-card {
+            background: rgba(59, 130, 246, 0.1);
+            border: 1px solid rgba(59, 130, 246, 0.3);
+            border-radius: 12px;
+            padding: 1.25rem;
+            margin-bottom: 1rem;
+        }
+        .request-header {
+            display: flex;
+            justify-content: space-between;
+            align-items: center;
+            margin-bottom: 1rem;
+        }
+        .investor-info h4 { margin: 0; color: white; }
+        .investor-info p { margin: 0; color: #ccc; font-size: 0.9rem; }
+        
+        .ai-match-reason {
+            background: rgba(0,0,0,0.2);
+            padding: 0.75rem;
+            border-radius: 8px;
+            font-size: 0.85rem;
+            color: #ddd;
+            margin-bottom: 1rem;
+            border-left: 3px solid var(--accent-primary);
+        }
+        
+        .action-buttons {
+            display: flex;
+            gap: 10px;
+        }
+    </style>
+</head>
+<body>
+
+<div class="dashboard-layout">
+    {% include "dashboard/sidebar.html" %}
+
+    <main class="dashboard-content">
+
+        {% with messages = get_flashed_messages(with_categories=true) %}
+          {% for category, msg in messages %}
+            <div class="toast {{ category }}">{{ msg }}</div>
+          {% endfor %}
+        {% endwith %}
+
+        <header class="page-header">
+            <div>
+                <h1>Founder Dashboard</h1>
+                <p class="text-secondary">Overview of your fundraising progress</p>
+            </div>
+            {% if ai_alert %}
+            <div style="background: rgba(255,165,0,0.15); border: 1px solid orange; color: orange; padding: 0.75rem 1.5rem; border-radius: 50px; font-size: 0.9rem; font-weight: 600;">
+                ✨ AI Insight: {{ ai_alert }}
+            </div>
+            {% endif %}
+        </header>
+
+        <div style="display: grid; grid-template-columns: repeat(4, 1fr); gap: 1rem; margin-bottom: 2rem;">
+            <div class="stat-card">
+                <span class="stat-value">{{ pitch_score }}</span>
+                <span class="stat-label">Pitch Score ({{ pitch_label }})</span>
+            </div>
+            <div class="stat-card">
+                <span class="stat-value">{{ recent_views }}</span>
+                <span class="stat-label">Profile Views (7d)</span>
+            </div>
+            <div class="stat-card">
+                <span class="stat-value">{{ expressed_interest }}</span>
+                <span class="stat-label">Connection Requests</span>
+            </div>
+            <div class="stat-card">
+                <span class="stat-value">{{ active_chats }}</span>
+                <span class="stat-label">Active Chats</span>
+            </div>
+        </div>
+
+        <div class="dashboard-grid">
+            
+            <div style="display: flex; flex-direction: column; gap: 2rem;">
+
+                <div class="glass" style="padding: 1.5rem; display: flex; align-items: center; justify-content: space-between;">
+                    <div>
+                        <h3 style="margin: 0 0 5px 0;">Pitch Deck Status</h3>
+                        {% if has_deck %}
+                            <p class="text-secondary" style="margin: 0;">✅ Deck uploaded and analyzed by AI.</p>
+                        {% else %}
+                            <p class="text-danger" style="margin: 0;">⚠️ No deck uploaded. Investors cannot see your detailed analysis.</p>
+                        {% endif %}
+                    </div>
+                    <div>
+                        <a href="{{ url_for('founder_pitch') }}" class="btn-primary btn-sm">
+                            {% if has_deck %}Manage Deck{% else %}Upload Now{% endif %}
+                        </a>
+                    </div>
+                </div>
+
+                {% if requests %}
+                <section>
+                    <h3 style="margin-bottom: 1rem;">🔥 Incoming Connections ({{ requests|length }})</h3>
+                    {% for req in requests %}
+                    <div class="request-card">
+                        <div class="request-header">
+                            <div class="investor-info">
+                                <h4>{{ req.fund_name }}</h4>
+                                <p>{{ req.full_name }} • {{ req.country }}</p>
+                            </div>
+                            <span class="badge" style="background: #22c55e; color: white;">{{ req.match_score }}% Match</span>
+                        </div>
+                        
+                        <div class="ai-match-reason">
+                            <strong>✨ AI Match Reason:</strong> {{ req.ai_reason }}
+                        </div>
+                        
+                        <div class="action-buttons">
+                            <a href="{{ url_for('founder_respond_match', match_id=req.match_id, action='accept') }}" 
+                               class="btn-primary" 
+                               style="flex: 1; text-align: center; text-decoration: none;">
+                                Accept & Chat 💬
+                            </a>
+
+                            <a href="{{ url_for('founder_respond_match', match_id=req.match_id, action='decline') }}" 
+                               class="btn-outline" 
+                               style="flex: 1; text-align: center; text-decoration: none; border-color: #ef4444; color: #ef4444;">
+                                Decline
+                            </a>
+                        </div>
+                    </div>
+                    {% endfor %}
+                </section>
+                {% endif %}
+
+                <section class="glass" style="padding: 1.5rem;">
+                    <div style="display:flex; justify-content:space-between; margin-bottom:1rem;">
+                        <h3>Recent Traction</h3>
+                        <a href="{{ url_for('founder_traction') }}" class="text-accent" style="text-decoration: none;">View All &rarr;</a>
+                    </div>
+                    
+                    {% if traction %}
+                    <table style="width: 100%; border-collapse: collapse; color: #ddd;">
+                        <thead>
+                            <tr style="border-bottom: 1px solid rgba(255,255,255,0.1); text-align: left;">
+                                <th style="padding: 10px;">Month</th>
+                                <th style="padding: 10px;">Revenue</th>
+                                <th style="padding: 10px;">Users</th>
+                            </tr>
+                        </thead>
+                        <tbody>
+                            {% for t in traction %}
+                            <tr style="border-bottom: 1px solid rgba(255,255,255,0.05);">
+                                <td style="padding: 10px;">{{ t.month_label }}</td>
+                                <td style="padding: 10px;">${{ t.revenue }}</td>
+                                <td style="padding: 10px;">{{ t.active_users }}</td>
+                            </tr>
+                            {% endfor %}
+                        </tbody>
+                    </table>
+                    {% else %}
+                        <p class="text-secondary">No metrics added yet. Add traction to improve investor trust.</p>
+                        <a href="{{ url_for('founder_traction') }}" class="btn-outline btn-sm">Add Metrics</a>
+                    {% endif %}
+                </section>
+
+            </div>
+
+            <aside style="display: flex; flex-direction: column; gap: 1.5rem;">
+                
+                <div class="glass" style="padding: 1.5rem;">
+                    <h3>Profile Strength</h3>
+                    <div style="background: rgba(255,255,255,0.1); height: 8px; border-radius: 4px; margin: 1rem 0; overflow: hidden;">
+                        <div style="width: {{ completion_percent }}%; height: 100%; background: var(--accent-primary);"></div>
+                    </div>
+                    <p class="text-secondary" style="font-size: 0.9rem; margin-bottom: 1rem;">{{ completion_percent }}% Completed</p>
+                    
+                    {% if missing_fields %}
+                    <ul style="padding-left: 1.2rem; margin-bottom: 1rem; color: #ef4444; font-size: 0.9rem;">
+                        {% for field in missing_fields %}
+                        <li>Missing: {{ field }}</li>
+                        {% endfor %}
+                    </ul>
+                    {% endif %}
+                    
+                    <a href="{{ url_for('founder_settings') }}" class="btn-outline" style="width: 100%; display: block; text-align: center; text-decoration: none;">Update Profile</a>
+                </div>
+
+                <div class="glass" style="padding: 1.5rem;">
+                    <h3>Recent Activity</h3>
+                    <ul style="list-style: none; padding: 0; margin-top: 1rem;">
+                        {% for item in activity_feed %}
+                        <li style="margin-bottom: 1rem; padding-bottom: 1rem; border-bottom: 1px solid rgba(255,255,255,0.05); font-size: 0.9rem;">
+                            {% if item.type == 'view' %}
+                                👁️ <strong>{{ item.detail }}</strong> viewed your profile.
+                            {% elif item.type == 'match' %}
+                                🚀 New Match: <strong>{{ item.detail }}</strong>
+                            {% elif item.type == 'message' %}
+                                💬 Message from <strong>{{ item.detail }}</strong>
+                            {% endif %}
+                            <div style="font-size: 0.75rem; color: #888; margin-top: 4px;">{{ item.created_at.strftime('%b %d') }}</div>
+                        </li>
+                        {% endfor %}
+                        {% if not activity_feed %}
+                        <li class="text-secondary">No recent activity.</li>
+                        {% endif %}
+                    </ul>
+                </div>
+
+            </aside>
+
+        </div>
+
+    </main>
+</div>
+
+<script>
+    lucide.createIcons();
+</script>
+
+</body>
+</html>
